@@ -1,0 +1,73 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+
+LAYOUT_WITH_LEGEND()
+
+Person(analyst, "BI-аналитик")
+Person(medEmployee, "Мед-сотрудник")
+Person_Ext(client, "Клиент")
+
+Container_Ext(yandexId, "Yandex IdP")
+Container_Ext(acquiring, "API оператора эквайринга")
+Container_Ext(s3, "Провайдер S3")
+
+Container(adfs, "AD FS")
+Container(keycloack, "Провайдер OAuth2.0")
+
+Container(clientApp, "Web-сервис для клиентов", "js, vue.js")
+Container(medApp, "Корпоративный web-сервис для обслуживания клиентов", "js, vue.js")
+
+Container(patientData, "Сервис мед.данных клиентов", "python, fastapi")
+ContainerDb(patientDataDb, "БД данных клиентов", "postgresql")
+Container(payments, "Сервис финансовых данных", "python, fastapi")
+ContainerDb(paymentsDb, "БД финансовых данных", "postgresql")
+Container(patientData, "Сервис мед.данных клиентов", "python, fastapi")
+Container(schedule, "Сервис расписаний врачей", "python, fastapi")
+ContainerDb(scheduleDb, "БД расписаний", "postgresql")
+
+System_Boundary(DLH, "Data Lakehouse"){
+ContainerQueue(dataQueue, "Очередь данных к обработке", "Kafka", "Хранит сырые данные из систем к выгрузке в Data Lakehouse")
+Container(airflow, "Оркестратор ETL процессов", "Airflow", "Обрабатывает данные по сценариям")
+ContainerDb(airflowDb, "БД BI-витрин", "postgresql")
+Container(nessie, "Распределенное хранилище", "nessie", "Хранит сырые данные и их снепшоты")
+Container(dremio, "UI хранилища данных", "dremio", "Просмотр хранилища данных")
+Container(biPortal, "BI-портал", "js, vue.js", "BI-портал")
+
+Rel(airflow, dataQueue, "Подписывается на появление сырых данных")
+Rel(airflow, nessie, "Сохраняет версии сырых данных в распределенном хранилище")
+Rel(airflow, nessie, "Запрашивает данные, трансформирует и загружает в витрины")
+Rel(airflow, airflowDb, "Выполняет операции I/O")
+Rel(nessie, s3, "Выполняет операции I/O")
+Rel(dremio, nessie, "Предоставляет UI для доступа к данным")
+Rel(biPortal, airflowDb, "Читает витрины данных")
+
+}
+
+Rel(keycloack, adfs, "Получение организационной структуры, RBAC")
+Rel(keycloack, yandexId, "Получение данных о клиенте")
+
+Rel(patientData, patientDataDb, "Выполнение I/O операций")
+Rel(payments, paymentsDb, "Выполнение I/O операций")
+Rel(schedule, scheduleDb, "Выполнение I/O операций")
+Rel(patientData, dataQueue, "CDC-выгрузка новых данных")
+Rel(payments, dataQueue, "CDC-выгрузка новых данных")
+Rel(schedule, dataQueue, "CDC-выгрузка новых данных")
+
+Rel(clientApp, keycloack, "Аутентификация клиентов")
+Rel(clientApp, schedule, "Получение расписаний визитов")
+Rel(clientApp, patientData, "Получение мед.книжки")
+Rel(clientApp, payments, "Получение данных о платежах, оплата")
+Rel(clientApp, acquiring, "Проведение платежей")
+
+Rel(medApp, keycloack, "Аутентификация мед-персонала")
+Rel(medApp, schedule, "Получение расписаний визитов")
+Rel(medApp, patientData, "Получение мед.книжки текущего визита")
+Rel(medApp, payments, "Создание счетов на оплату")
+
+Rel(analyst, biPortal, "Анализирует витрины")
+Rel(medEmployee, medApp, "Взаимодействует с приложением")
+Rel(client, clientApp, "Взаимодействует с приложением")
+Rel(biPortal, keycloack, "Аутентификация пользователей")
+
+@enduml
