@@ -1,0 +1,31 @@
+image: hashicorp/terraform:1.6
+
+stages:
+  - validate
+  - plan
+  - apply
+
+variables:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+validate:
+  stage: validate
+  script:
+    - terraform init -backend-config="access_key=$S3_ACCESS_KEY" -backend-config="secret_key=$S3_SECRET_KEY" -reconfigure
+    - terraform validate
+
+plan:
+  stage: plan
+  script:
+    - terraform init -backend-config="access_key=$S3_ACCESS_KEY" -backend-config="secret_key=$S3_SECRET_KEY" -reconfigure
+    - terraform plan -var-file="envs/test.tfvars"
+  artifacts:
+    paths:
+      - planfile.tfplan
+
+apply:
+  stage: apply
+  script:
+    - terraform init -backend-config="access_key=$S3_ACCESS_KEY" -backend-config="secret_key=$S3_SECRET_KEY" -reconfigure
+    - terraform apply -var-file="envs/test.tfvars" -auto-approve
